@@ -27,6 +27,9 @@ test/
       closedShopping.js        # cenário 1 — modelo fechado (jornada de compra)
       dataDrivenLogin.js       # cenário 2 — modelo fechado (data driven test)
       catalogOpenModel.js      # cenário 3 — modelo aberto (catálogo)
+    reports/                   # relatórios HTML do web dashboard do k6
+docs/                          # documento de evidência do bônus (bug de performance)
+  imagens/                      # prints referenciados pelo documento de evidência
 ```
 
 ## Como rodar
@@ -95,7 +98,8 @@ O SLO combinado é de latência até **400 ms**, verificado no percentil 95
 
 Ao aumentar a carga dos cenários (mais VUs em `dataDrivenLogin.js` e mais
 iterações/segundo em `catalogOpenModel.js`), os testes passaram a
-evidenciar **2 endpoints com desempenho abaixo do esperado**:
+evidenciar **3 endpoints com desempenho abaixo do esperado**, visíveis
+diretamente nos relatórios do k6:
 
 | Endpoint | O que os testes mostraram | Onde foi evidenciado |
 |---|---|---|
@@ -113,3 +117,14 @@ segundo, o que é consistente com uma degradação de desempenho sob carga.
 k6 run test/k6/tests/dataDrivenLogin.js
 k6 run test/k6/tests/catalogOpenModel.js
 ```
+
+Nessas duas execuções os thresholds de `http_req_duration`/`http_req_failed`
+são esperados **falhar** — isso é o comportamento correto, pois evidencia a
+degradação real da API sob carga, e não um defeito no script de teste.
+
+Documento completo com explicação, trechos de código, métricas e prints
+dessa descoberta: pasta [`docs/`](docs/).
+
+## Web dashboard (relatório HTML de uma execução)
+
+O relatório HTML do web dashboard de uma execução fica em `test/k6/reports/`.
