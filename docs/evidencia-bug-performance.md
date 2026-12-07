@@ -14,7 +14,7 @@ requisições, dois comportamentos ficaram evidentes:
   **segundos** (p95 de 2,01s a 2,5s) sob carga mais alta — muito acima do
   SLO combinado de 400ms.
 - **`GET /orders`**: a taxa de erro, que é 0% sob carga baixa, sobe para
-  cerca de **11%** sob carga mais alta.
+  cerca de **11%** sob carga mais alta (74 falhas em 704 chamadas a `GET /orders`).
 
 ## 2. Endpoint e requisição realizada
 
@@ -97,10 +97,11 @@ k6 run test/k6/tests/dataDrivenLogin.js    # evidencia /orders
 |---|---|---|
 | `http_req_duration{name:list_products}` p(95) | < 400ms | **2,5s** |
 | `http_req_duration{name:search_products}` p(95) | < 400ms | **2,01s** |
-| Check "abaixo de 400ms" (produtos) | ~100% | **19%** de sucesso (1230 falhas em 1533) |
-| Check "abaixo de 400ms" (busca) | ~100% | **20%** de sucesso (1212 falhas em 1533) |
-| Métrica customizada `catalog_slo_breaches` | próximo de 0 | **2442** respostas fora do SLO |
-| Taxa real de requisições durante o teste | — | ~68,6 req/s (`http_reqs: 3066` em 44,7s) |
+| Check "abaixo de 400ms" (produtos) | ~100% | **20%** de sucesso (307 ok / 1224 falhas em 1531) |
+| Check "abaixo de 400ms" (busca) | ~100% | **19%** de sucesso (301 ok / 1230 falhas em 1531) |
+| Métrica customizada `catalog_slo_breaches` | próximo de 0 | **2454** respostas fora do SLO |
+| `http_req_failed` | < 1% | 0,00% (nenhuma falha de status, só de latência) |
+| Taxa real de requisições durante o teste | — | ~68,5 req/s (`http_reqs: 3062` em 44,7s) |
 
 Trecho real do relatório do k6 para essa execução:
 
@@ -116,37 +117,51 @@ Trecho real do relatório do k6 para essa execução:
       {name:search_products}
       ✗ 'p(95)<400' p(95)=2.01s
 
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
   █ TOTAL RESULTS
     ✓ catálogo produtos: status 200
     ✗ catálogo produtos: abaixo de 400ms
-      ↳  19% — ✓ 303 / ✗ 1230
+      ↳  20% — ✓ 307 / ✗ 1224
     ✓ catálogo busca: status 200
     ✗ catálogo busca: abaixo de 400ms
-      ↳  20% — ✓ 321 / ✗ 1212
+      ↳  19% — ✓ 301 / ✗ 1230
+
+    CUSTOM
+    catalog_slo_breaches...........: 2454   54.933056/s
 
     HTTP
-    http_req_duration..............: avg=1.19s avg p(95)=2.01s
-      { name:list_products }.......: avg=785.44ms p(95)=2.5s
-      { name:search_products }.....: avg=1.6s     p(95)=2.01s
-    http_reqs......................: 3066   68.641492/s
+    http_req_duration..............: avg=1.2s     p(90)=2.01s    p(95)=2.01s
+      { name:list_products }.......: avg=790.02ms p(90)=816.92ms p(95)=2.5s
+      { name:search_products }.....: avg=1.62s    p(90)=2.01s    p(95)=2.01s
+    http_req_failed................: 0.00%  0 out of 3062
+    http_reqs......................: 3062   68.543201/s
+
+    EXECUTION
+    dropped_iterations.............: 101    2.260896/s
 ```
 
 ### 4.2. `dataDrivenLogin.js` — taxa de erro de `/orders`
 
 | Métrica | Esperado (SLO) | Observado |
 |---|---|---|
-| `http_req_failed` | < 5% | **6,14%** (87 em 1416 requisições) |
-| Check "pedidos do usuário: status 200" | ~100% | **89%** de sucesso (77 falhas em 703) |
-| Login (controle, sem degradação) | ~100% | 100% (703 de 703) — confirma que a degradação é específica de `/orders` |
-| Taxa real de requisições durante o teste | — | ~32,7 req/s (`http_reqs: 1416` em 43,3s) |
+| `http_req_failed` | < 1% | **5,21%** (74 em 1418 requisições) |
+| Check "pedidos do usuário: status 200" | ~100% | **89%** de sucesso (630 ok / 74 falhas em 704) |
+| Login (controle, sem degradação) | ~100% | 100% (704 de 704) — confirma que a degradação é específica de `/orders` |
+| `http_req_duration` p(95) | < 400ms | 100,1ms (dentro do SLO — a degradação aqui é só de taxa de erro, não de latência) |
+| Taxa real de requisições durante o teste | — | ~32,5 req/s (`http_reqs: 1418` em 43,6s) |
 
 Trecho real do relatório do k6 para essa execução:
 
 ```
   █ THRESHOLDS
 
+    http_req_duration
+    ✓ 'p(95)<400' p(95)=100.1ms
+
     http_req_failed
-    ✗ 'rate<0.05' rate=6.14%
+    ✗ 'rate<0.01' rate=5.21%
 
     login_success_rate
     ✓ 'rate>0.95' rate=100.00%
@@ -155,14 +170,15 @@ Trecho real do relatório do k6 para essa execução:
     ✓ login (massa de dados): status 200
     ✓ login (massa de dados): token presente
     ✗ pedidos do usuário: status 200
-      ↳  89% — ✓ 626 / ✗ 77
+      ↳  89% — ✓ 630 / ✗ 74
 
     CUSTOM
-    login_success_rate.............: 100.00% 703 out of 703
+    login_success_rate.............: 100.00% 704 out of 704
 
     HTTP
-    http_req_failed................: 6.14%   87 out of 1416
-    http_reqs......................: 1416    32.690796/s
+    http_req_duration..............: avg=54.11ms p(90)=88.53ms p(95)=100.1ms
+    http_req_failed................: 5.21%   74 out of 1418
+    http_reqs......................: 1418    32.549413/s
 ```
 
 ## 5. Evidências visuais (prints)
@@ -179,10 +195,11 @@ Os dois cenários de carga (`catalogOpenModel.js` e `dataDrivenLogin.js`)
 demonstram, com métricas reais e reproduzíveis, que:
 
 1. `GET /products` e `GET /search/products` têm sua latência degradada em
-   até ~6x o SLO combinado quando o throughput aumenta;
-2. `GET /orders` passa a falhar em parte das chamadas sob a mesma condição
-   de carga mais alta, mesmo com a autenticação (`POST /auth/login`)
-   permanecendo 100% estável.
+   até ~6x o SLO combinado quando o throughput aumenta, mesmo sem nenhum
+   erro de status (`http_req_failed` fica em 0%);
+2. `GET /orders` passa a falhar (status não-2xx) em parte das chamadas sob
+   carga mais alta, mesmo com a latência dentro do SLO e com a autenticação
+   (`POST /auth/login`) permanecendo 100% estável.
 
 Isso indica que o comportamento não é um defeito do script de teste, e sim
 uma limitação de performance da própria API sob carga — exatamente o tipo de

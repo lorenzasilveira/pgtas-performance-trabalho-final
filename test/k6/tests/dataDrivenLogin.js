@@ -23,7 +23,7 @@ export const options = {
   },
   thresholds: {
     http_req_duration: [`p(95)<${SLO_MS}`],
-    http_req_failed: ['rate<0.05'],
+    http_req_failed: ['rate<0.01'],
     login_success_rate: ['rate>0.95'],
   },
 };

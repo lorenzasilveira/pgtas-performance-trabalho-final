@@ -2,7 +2,7 @@
 
 Projeto de testes de performance com [k6](https://k6.io/) sobre a
 [E-commerce Performance Lab API](https://github.com/tiagotaq/ecommerce_performance_lab_api)
-(código incluído em [`api/`](api/) para o professor conseguir rodar o teste
+(código incluído em [`api/`](api/) para que seja possível rodar o teste
 localmente, sem depender de nenhum serviço externo).
 
 ## Estrutura do projeto
@@ -77,7 +77,7 @@ k6 run -e BASE_URL=http://localhost:3000 -e SLO_MS=400 -e SHOPPING_VUS=20 test/k
 | **Ramp-up e ramp-down (stages)** | `test/k6/tests/closedShopping.js` e `test/k6/tests/dataDrivenLogin.js`: o executor `ramping-vus` sobe de 0 até o pico de VUs, sustenta a carga e desce de volta a 0, em `options.scenarios.*.stages`. `test/k6/tests/catalogOpenModel.js`: o executor `ramping-arrival-rate` aplica o mesmo princípio sobre a taxa de requisições/segundo (`stages` subindo até `CATALOG_OPEN_RATE` e depois voltando a 0). |
 | **Think Time (sleep)** | Função `thinkTime()` em `test/k6/tests/closedShopping.js` e em `test/k6/tests/dataDrivenLogin.js`, que pausa a execução por um tempo aleatório (`Math.random()` entre `THINK_TIME_MIN_S` e `THINK_TIME_MAX_S`) entre cada ação do usuário simulado. Não é usado em `catalogOpenModel.js` de propósito: no modelo aberto a taxa de chegada já é controlada pelo executor, e uma pausa manual atrapalharia o throughput configurado. |
 | **Checks** | `check()` em todos os três arquivos de teste, validando status HTTP e campos da resposta (ex.: `token presente`, `lista não vazia`, `total maior que zero`, latência abaixo do SLO). |
-| **Thresholds** | `options.thresholds` nos três arquivos de teste: limite de latência (`http_req_duration: p(95)<SLO_MS`), limite de falhas (`http_req_failed: rate<0.05`) e thresholds sobre métricas customizadas (`checkout_duration`, `login_success_rate`) e por tag de endpoint (`http_req_duration{name:list_products}`). |
+| **Thresholds** | `options.thresholds` nos três arquivos de teste: limite de latência (`http_req_duration: p(95)<SLO_MS`), limite de falhas (`http_req_failed: rate<0.01`) e thresholds sobre métricas customizadas (`checkout_duration`, `login_success_rate`) e por tag de endpoint (`http_req_duration{name:list_products}`). |
 | **Geração dinâmica de dados únicos** | `test/k6/helpers/generators.js` (`buildUniqueCustomer`): combina `Date.now()`, `__VU`, `__ITER` e um número aleatório para gerar um nome/e-mail de cliente que nunca se repete entre iterações ou VUs. Usado em `closedShopping.js` para cadastrar um cliente novo a cada iteração. |
 | **Reaproveitamento de dados de outra request** | Em `closedShopping.js` e em `dataDrivenLogin.js`: o `token` retornado por `POST /auth/login` é guardado em uma variável e reutilizado nas chamadas autenticadas seguintes da mesma iteração (listar produtos, adicionar ao carrinho, fechar pedido, listar pedidos). Em `closedShopping.js` também há reaproveitamento da lista de produtos obtida no `setup()` como *fallback* quando `GET /products` falha durante a iteração. |
 | **Variáveis de ambiente** | `test/k6/helpers/env.js` centraliza a leitura de todas as flags `-e` (`BASE_URL`, `SLO_MS`, `THINK_TIME_MIN_S`, `THINK_TIME_MAX_S`, `SHOPPING_VUS`, `LOGIN_DDT_VUS`, `CATALOG_OPEN_RATE`), cada uma com um valor padrão. |
@@ -103,8 +103,8 @@ diretamente nos relatórios do k6:
 
 | Endpoint | O que os testes mostraram | Onde foi evidenciado |
 |---|---|---|
-| `GET /products` e `GET /search/products` | Latência que normalmente fica na casa de dezenas de milissegundos passou a **p(95) de 2,5 s e 2,01 s**, respectivamente, quando a taxa real de requisições do cenário subiu para a casa de ~68 req/s | `catalogOpenModel.js`: checks `abaixo de 400ms` falharam em cerca de 80% das chamadas, e os thresholds `http_req_duration{name:list_products}` e `http_req_duration{name:search_products}` (ambos `p(95)<400`) foram estourados. |
-| `GET /orders` | Passou a responder com erro (não-2xx) em parte das chamadas conforme a carga aumentou, mesmo com o login sempre funcionando 100% das vezes | `dataDrivenLogin.js`: com a taxa real de requisições em torno de ~33 req/s, o check `pedidos do usuário: status 200` falhou em **11% das chamadas** (77 de 703), levando o threshold `http_req_failed: rate<0.05` a estourar (6,14% observado). |
+| `GET /products` e `GET /search/products` | Latência que normalmente fica na casa de dezenas de milissegundos passou a **p(95) de 2,5 s e 2,01 s**, respectivamente, quando a taxa real de requisições do cenário subiu para a casa de ~68,5 req/s | `catalogOpenModel.js`: checks `abaixo de 400ms` falharam em cerca de 80% das chamadas (20% de sucesso para produtos, 19% para busca), e os thresholds `http_req_duration{name:list_products}` e `http_req_duration{name:search_products}` (ambos `p(95)<400`) foram estourados. |
+| `GET /orders` | Passou a responder com erro (não-2xx) em parte das chamadas conforme a carga aumentou, mesmo com o login sempre funcionando 100% das vezes | `dataDrivenLogin.js`: com a taxa real de requisições em torno de ~32,5 req/s, o check `pedidos do usuário: status 200` falhou em **~11% das chamadas** (74 de 704), levando o threshold `http_req_failed: rate<0.01` a estourar (5,21% observado). |
 
 Em ambos os casos, nos cenários com menos carga (poucos VUs / taxa baixa de
 requisições) esses mesmos endpoints respondiam normalmente, dentro do SLO —
