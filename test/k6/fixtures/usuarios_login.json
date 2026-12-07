@@ -1,0 +1,12 @@
+[
+  { "name": "Massa Dados 01", "email": "massa.dados.01@k6.teste.io", "password": "MassaDados@01" },
+  { "name": "Massa Dados 02", "email": "massa.dados.02@k6.teste.io", "password": "MassaDados@02" },
+  { "name": "Massa Dados 03", "email": "massa.dados.03@k6.teste.io", "password": "MassaDados@03" },
+  { "name": "Massa Dados 04", "email": "massa.dados.04@k6.teste.io", "password": "MassaDados@04" },
+  { "name": "Massa Dados 05", "email": "massa.dados.05@k6.teste.io", "password": "MassaDados@05" },
+  { "name": "Massa Dados 06", "email": "massa.dados.06@k6.teste.io", "password": "MassaDados@06" },
+  { "name": "Massa Dados 07", "email": "massa.dados.07@k6.teste.io", "password": "MassaDados@07" },
+  { "name": "Massa Dados 08", "email": "massa.dados.08@k6.teste.io", "password": "MassaDados@08" },
+  { "name": "Massa Dados 09", "email": "massa.dados.09@k6.teste.io", "password": "MassaDados@09" },
+  { "name": "Massa Dados 10", "email": "massa.dados.10@k6.teste.io", "password": "MassaDados@10" }
+]
